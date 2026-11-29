@@ -107,6 +107,47 @@ class SampleConfigRulesTest extends TestCase
         ];
     }
 
+    /**
+     * End to end through the Firewall, with the shipped configuration: a path rule cannot be passed by encoding part
+     * of the path. Before path conditions were decoded, each of these requests reached the application.
+     */
+    #[DataProvider('encodedAttacks')]
+    public function testTheShippedRulesBlockAnEncodedPath(string $uri, string $ruleName, int $code): void
+    {
+        $config = self::loadSampleConfig();
+        $config['rate_limiting']['enabled'] = false;
+        $reached = false;
+        $handler = new class ($reached) implements \Psr\Http\Server\RequestHandlerInterface {
+            public function __construct(private bool &$reached)
+            {
+            }
+
+            public function handle(\Psr\Http\Message\ServerRequestInterface $request): \Psr\Http\Message\ResponseInterface
+            {
+                $this->reached = true;
+
+                return new \Slim\Psr7\Response(200);
+            }
+        };
+
+        $response = $this->firewall($config)->process($this->makeRequest(uri: $uri), $handler);
+
+        $this->assertFalse($reached, "{$uri} reached the application");
+        $this->assertSame($code, $response->getStatusCode());
+        $blocked = array_values(array_filter($this->logRecords(), fn ($r) => $r['message'] === 'Subashi: request blocked.'));
+        $this->assertSame($ruleName, $blocked[0]['context']['rule'] ?? null);
+    }
+
+    public static function encodedAttacks(): array
+    {
+        return [
+            'an encoded dot before env' => ['https://example.com/%2eenv', 'OWASP A05: Sensitive File Access', 404],
+            'an encoded upper-case dot before git' => ['https://example.com/%2Egit/config', 'OWASP A05: Sensitive File Access', 404],
+            'encoded dot segments' => ['https://example.com/static/%2e%2e/%2e%2e/etc/passwd', 'OWASP A01: Path Traversal Attack', 403],
+            'encoded letters in a script tag' => ['https://example.com/p/%3C%73cript%3E', 'OWASP A03: XSS in Path', 403],
+        ];
+    }
+
     public function testScannerUserAgentIsBlocked(): void
     {
         $rule = self::$rules['OWASP A06: Known Vulnerability Scanner'];

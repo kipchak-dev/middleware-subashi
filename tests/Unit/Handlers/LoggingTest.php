@@ -37,6 +37,29 @@ class LoggingTest extends TestCase
         ], $records[0]['context']);
     }
 
+    public function testABlockedEncodedPathIsLoggedAsSent(): void
+    {
+        // The rule matches the decoded path, but the log keeps the raw path: the evidence of an encoded attempt.
+        $firewall = $this->firewall(['blacklist' => [[
+            'name' => 'Sensitive File Access',
+            'conditions' => [['type' => 'path', 'operator' => 'regex', 'value' => '/\\.env/i']],
+        ]]]);
+        $handler = new class implements \Psr\Http\Server\RequestHandlerInterface {
+            public function handle(\Psr\Http\Message\ServerRequestInterface $request): \Psr\Http\Message\ResponseInterface
+            {
+                return new \Slim\Psr7\Response(200);
+            }
+        };
+
+        $response = $firewall->process($this->makeRequest(uri: 'https://example.com/%2eenv'), $handler);
+
+        $this->assertSame(403, $response->getStatusCode());
+        $records = $this->logRecords();
+        $this->assertCount(1, $records);
+        $this->assertSame('Subashi: request blocked.', $records[0]['message']);
+        $this->assertSame('/%2eenv', $records[0]['context']['path']);
+    }
+
     public function testAnUnnamedRuleLogsRatherThanErroring(): void
     {
         $firewall = $this->firewall([]);

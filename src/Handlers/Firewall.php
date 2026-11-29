@@ -21,6 +21,7 @@ use Kipchak\Middleware\Subashi\RateLimit\CounterStoreUnavailable;
 use Kipchak\Middleware\Subashi\RateLimit\Decision;
 use Kipchak\Middleware\Subashi\RateLimit\RateLimiter;
 use Kipchak\Middleware\Subashi\Rules\Operators;
+use Kipchak\Middleware\Subashi\Rules\Patterns;
 use Kipchak\Middleware\Subashi\Rules\RuleMatcher;
 use Psr\Clock\ClockInterface;
 use Psr\Container\ContainerInterface;
@@ -51,6 +52,7 @@ class Firewall implements MiddlewareInterface
     protected LoggerInterface $logger;
     protected ClientIp $clientIp;
     protected RuleMatcher $rules;
+    protected Patterns $patterns;
     protected RateLimiter $rateLimiter;
 
     /**
@@ -68,7 +70,9 @@ class Firewall implements MiddlewareInterface
         $this->config = $config ?? Config::get(static::CONFIG_KEY);
         $this->logger = $logger ?? Logger::get();
         $this->clientIp = $this->createClientIp();
-        $this->rules = new RuleMatcher($this->conditionHandlers());
+        // Every regex pattern is compiled once, here: one that does not compile is logged now, by rule name.
+        $this->patterns = $this->createPatterns();
+        $this->rules = new RuleMatcher($this->conditionHandlers(), $this->patterns, $this->logger, static::PRODUCT);
         $this->rateLimiter = new RateLimiter(
             $this->config,
             $this->rules,
@@ -80,6 +84,14 @@ class Firewall implements MiddlewareInterface
             static::PRODUCT,
             $clock,
         );
+    }
+
+    /**
+     * Compiles every regex pattern in the configuration once, and logs each one that does not compile.
+     */
+    protected function createPatterns(): Patterns
+    {
+        return Patterns::fromConfig($this->config, $this->logger, static::PRODUCT);
     }
 
     protected function createClientIp(): ClientIp
@@ -160,7 +172,8 @@ class Firewall implements MiddlewareInterface
      */
     protected function checkWhitelist(ServerRequestInterface $request): bool
     {
-        $rule = $this->rules->firstMatch($request, $this->config['whitelist'] ?? []);
+        // A condition that cannot be evaluated does not exempt the request.
+        $rule = $this->rules->firstMatch($request, $this->config['whitelist'] ?? [], faultMatches: false);
         if ($rule === null) {
             return false;
         }
@@ -179,7 +192,8 @@ class Firewall implements MiddlewareInterface
      */
     protected function checkBlacklist(ServerRequestInterface $request): bool|array
     {
-        $rule = $this->rules->firstMatch($request, $this->config['blacklist'] ?? []);
+        // A condition that cannot be evaluated blocks the request.
+        $rule = $this->rules->firstMatch($request, $this->config['blacklist'] ?? [], faultMatches: true);
         if ($rule === null) {
             return false;
         }
@@ -214,7 +228,7 @@ class Firewall implements MiddlewareInterface
      */
     protected function compareValues(mixed $actualValue, array $condition, string $operator): bool
     {
-        return Operators::compare($actualValue, $condition, $operator);
+        return Operators::compare($actualValue, $condition, $operator, $this->patterns);
     }
 
     /**

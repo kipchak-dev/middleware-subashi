@@ -75,7 +75,8 @@ final class RateLimiter
                 continue;
             }
             $conditions = $rule['conditions'] ?? [];
-            if (!empty($conditions) && !$this->matcher->matches($request, $rule)) {
+            // A condition that cannot be evaluated applies the limit.
+            if (!empty($conditions) && !$this->matcher->matches($request, $rule, faultMatches: true)) {
                 continue;
             }
 
