@@ -11,6 +11,23 @@ return [
     'blocked_response_code' => 403,
     'blocked_response_message' => 'Access Denied',
 
+    // Client IP resolution (1.45). Off unless this setting is present: without it the client is the connecting address,
+    // which behind a proxy is the proxy, so every client behind it counts as one address.
+    //
+    // Forwarding headers are set by whatever sits in front of the application and anyone on the internet can send one,
+    // so they are read only when the connecting peer is in `trusted_proxies`.
+    //
+    // 'client_ip' => [
+    //     // Tried in order; the first that yields a valid address wins. Values are 'remote_addr' or 'header:<Name>'.
+    //     'sources' => ['header:X-Real-IP', 'remote_addr'],
+    //     // Addresses and CIDR ranges, IPv4 or IPv6, whose forwarding headers may be believed. '*' trusts any peer
+    //     // and is safe only when nothing but a proxy that always overwrites the header can reach the application.
+    //     'trusted_proxies' => ['10.0.0.0/8'],
+    //     // 'first' (default) reads the leftmost entry of a comma-separated chain, 'last' the rightmost. Use a header
+    //     // your proxy replaces rather than appends to, such as X-Real-IP, or 'last'.
+    //     'chain_position' => 'first',
+    // ],
+
     // Rate limiting configuration
     'rate_limiting' => [
         'enabled' => false,

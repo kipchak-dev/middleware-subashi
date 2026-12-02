@@ -14,6 +14,7 @@ use Kipchak\Middleware\Subashi\Conditions\PathCondition;
 use Kipchak\Middleware\Subashi\Conditions\QueryCondition;
 use Kipchak\Middleware\Subashi\Conditions\QueryParamCondition;
 use Kipchak\Middleware\Subashi\Network\ClientIp;
+use Kipchak\Middleware\Subashi\Network\ClientIpResolver;
 use Kipchak\Middleware\Subashi\Network\RemoteAddress;
 use Kipchak\Middleware\Subashi\RateLimit\CounterStore;
 use Kipchak\Middleware\Subashi\RateLimit\CounterStoreFactory;
@@ -94,9 +95,16 @@ class Firewall implements MiddlewareInterface
         return Patterns::fromConfig($this->config, $this->logger, static::PRODUCT);
     }
 
+    /**
+     * The connecting address, unless `client_ip` is configured (1.45): then the trusted-proxy resolver, which reads a
+     * forwarding header only when the connecting peer is in `client_ip.trusted_proxies`. Absent or empty, the
+     * behaviour is what it always was, so an existing configuration changes nothing.
+     */
     protected function createClientIp(): ClientIp
     {
-        return new RemoteAddress();
+        $clientIp = $this->config['client_ip'] ?? null;
+
+        return is_array($clientIp) && $clientIp !== [] ? new ClientIpResolver($clientIp) : new RemoteAddress();
     }
 
     /**

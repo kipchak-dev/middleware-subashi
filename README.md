@@ -24,6 +24,14 @@ Full documentation, including rate limiting with each authentication middleware:
 Subashi Pro (Kipchak Enterprise) builds on this package: it uses the same rules engine and rate limiter and
 adds trusted-proxy client IP resolution, geolocation and ASN conditions, and diagnostics.
 
+## Upgrading to 1.45
+
+The trusted-proxy client address, which was Subashi Pro's, is in the open edition. A new `client_ip` setting
+(`sources`, `trusted_proxies`, `chain_position`, documented in `sample.config.php`) makes rate limits and `ip` rules
+judge the address a trusted proxy reports instead of the proxy's own. It is off unless set: a configuration without it
+behaves exactly as before, so there is nothing to do on upgrade. Subashi Pro's resolver is now a subclass of the open one,
+with the same setting and behaviour.
+
 ## Upgrading to 1.39
 
 1.39 requires kipchak/core 3.18. Its refusals carry the `status` kipchak/middleware-error gives their code, from
