@@ -5,6 +5,8 @@
 set -euo pipefail
 docker rm -f subashi-mc subashi-vk >/dev/null 2>&1 || true
 docker run -d --name subashi-mc -p 51211:11211 memcached:1.6-alpine >/dev/null
-docker run -d --name subashi-vk -p 56379:6379 valkey/valkey:8-alpine >/dev/null
+# Without persistence: the outage test expects Valkey to come back empty, and a save at shutdown would sometimes
+# keep its keys.
+docker run -d --name subashi-vk -p 56379:6379 valkey/valkey:8-alpine valkey-server --save '' >/dev/null
 sleep 1
 echo "Memcached on 127.0.0.1:51211, Valkey on 127.0.0.1:56379"
