@@ -21,8 +21,28 @@ For a sample, please see: https://github.com/kipchak-dev/examples/blob/master/co
 Full documentation, including rate limiting with each authentication middleware:
 <https://kipchak.dev/docs/mw-subashi>
 
-Subashi Pro (Kipchak Enterprise) builds on this package: it uses the same rules engine and rate limiter and
-adds trusted-proxy client IP resolution, geolocation and ASN conditions, and diagnostics.
+Subashi Pro (Kipchak Enterprise) builds on this package: it uses the same rules engine, rate limiter and
+trusted-proxy client IP resolution, and adds geolocation and ASN conditions, and diagnostics.
+
+## Upgrading to 1.46
+
+**The file store removes expired counters.** Up to 1.45, with `'store' => 'file'` (or no `store` setting), expired
+counter files stayed in the temporary directory. The store now removes expired entries of the file cache after
+counting, at most once every 300 seconds. Configuration is unchanged and no count is reset. The Memcached and Valkey
+stores are not affected, as their servers expire keys.
+
+On an installation that has accumulated counter files, one request waits for the first prune (2.8 seconds at 50,000
+files in our measurement, on a directory held in memory; longer on a disk), and during the following 300 seconds no
+other prune runs. To avoid that wait, prune once before the new version serves, or at any time while it runs, as the
+application's user and with the same temporary directory:
+
+```bash
+php -r 'require "vendor/autoload.php"; (new Symfony\Component\Cache\Adapter\FilesystemAdapter("<name in config/kipchak.api.php>"))->prune();'
+```
+
+It removes only expired entries in `<temporary directory>/symfony-cache/<name>/`: expired counters and any other
+expired entry of the file cache. Live counts and cached keys stay. Do not pick files out by hand, because their names
+do not show whether they have expired. A container that starts with an empty temporary directory needs nothing.
 
 ## Upgrading to 1.45
 

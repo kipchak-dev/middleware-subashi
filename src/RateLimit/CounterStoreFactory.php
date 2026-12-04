@@ -45,9 +45,9 @@ final class CounterStoreFactory
 
             $logger->warning('Subashi: this kipchak/driver-memcached has no connection(), so rate limits are only exact on a single host. Update the driver for fleet-wide atomic counting.');
 
-            return new LockedCacheCounterStore(Memcached::get($pool));
+            return new LockedCacheCounterStore(Memcached::get($pool), logger: $logger);
         }
 
-        return new LockedCacheCounterStore(Filecache::get());
+        return new LockedCacheCounterStore(Filecache::get(), logger: $logger);
     }
 }
